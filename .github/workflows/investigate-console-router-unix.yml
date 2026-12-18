@@ -22,17 +22,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os-name: [linux-x64, osx-arm64]
-        revision: [fix]
         include:
-          - os-name: linux-x64
-            os: ubuntu-latest
           - os-name: osx-arm64
             os: macos-15
-          - revision: fix
+            revision: fix
             repository: MiYanni/testfx
             ref: b3f2fcd3030915c907edb04dfa61b36edcf902ae
-    runs-on: ${{ matrix.os }}
+          - os-name: osx-arm64
+            os: macos-15
+            revision: base
+            repository: microsoft/testfx
+            ref: 5be3debbd4a6f2b04c45264369db9b7c3af81e42
+          - os-name: linux-x64
+            os: ubuntu-latest
+            revision: base
+            repository: microsoft/testfx
+            ref: 5be3debbd4a6f2b04c45264369db9b7c3af81e42    runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults:
       run:

@@ -7,6 +7,8 @@ results=$3
 runs=${4:-3}
 script_dir=$(cd "$(dirname "$0")" && pwd)
 dotnet="$repo/.dotnet/dotnet"
+# Hosted macOS runners have no system .NET; run everything on the checkout's runtime.
+export DOTNET_ROOT="$repo/.dotnet" PATH="$repo/.dotnet:$PATH" DOTNET_MULTILEVEL_LOOKUP=0
 shipping="$repo/artifacts/packages/Debug/Shipping"
 mkdir -p "$results"
 summary="$results/scenario-summary.txt"
@@ -41,6 +43,8 @@ if ! "$dotnet" build "$work/ContentionScenario.csproj" -c Release -p:MSTestVersi
   exit 1
 fi
 app_dir="$work/bin/Release/net10.0"
+tools="$RUNNER_TEMP/tools"
+"$dotnet" tool install dotnet-dump --tool-path "$tools" > "$results/dotnet-dump-install.log" 2>&1 || true
 
 overall=0
 for run in $(seq 1 "$runs"); do
@@ -54,6 +58,12 @@ for run in $(seq 1 "$runs"); do
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$waited" -ge 180 ]; then
       timed_out=1
+      if [ -x "$tools/dotnet-dump" ]; then
+        # Record which threads own and wait for which locks before killing the hung host.
+        DOTNET_ROLL_FORWARD=Major "$tools/dotnet-dump" collect -p "$pid" --type Heap -o "$prefix.dmp" > "$prefix.dump.log" 2>&1 || true
+        DOTNET_ROLL_FORWARD=Major "$tools/dotnet-dump" analyze "$prefix.dmp" -c "clrthreads" -c "syncblk" -c "clrstack -all" -c "exit" > "$prefix.sos.txt" 2>&1 || true
+        rm -f "$prefix.dmp"
+      fi
       ps -o pid,ppid,stat,etime,command -g "$pid" > "$prefix.ps" 2>&1 || ps aux > "$prefix.ps" 2>&1 || true
       pkill -9 -P "$pid" 2>/dev/null || true
       kill -9 "$pid" 2>/dev/null || true
