@@ -33,11 +33,6 @@ jobs:
             revision: base
             repository: microsoft/testfx
             ref: 5be3debbd4a6f2b04c45264369db9b7c3af81e42
-          - os-name: linux-x64
-            os: ubuntu-latest
-            revision: base
-            repository: microsoft/testfx
-            ref: 5be3debbd4a6f2b04c45264369db9b7c3af81e42
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults:
@@ -78,7 +73,7 @@ jobs:
           sed -i.bak 's/net462;net48;//' "$project"
           grep -n '<TargetFrameworks>' "$project"
           dotnet build "$project" -f net10.0 2>&1 | tail -n 20
-          artifacts/bin/MSTestAdapter.PlatformServices.UnitTests/Debug/net10.0/MSTestAdapter.PlatformServices.UnitTests --treenode-filter "/*/*/ConsoleRouterTests/*" 2>&1 | tee "$RUNNER_TEMP/results/console-router-tests.txt"
+          dotnet artifacts/bin/MSTestAdapter.PlatformServices.UnitTests/Debug/net10.0/MSTestAdapter.PlatformServices.UnitTests.dll --treenode-filter "/*/*/ConsoleRouterTests/*" 2>&1 | tee "$RUNNER_TEMP/results/console-router-tests.txt"
 
       - name: OutputCaptureModeTests acceptance
         if: always() && steps.pack.outcome == 'success' && matrix.revision == 'fix'
@@ -86,9 +81,9 @@ jobs:
           set -o pipefail
           cd testfx
           export DOTNET_ROOT="$PWD/.dotnet" PATH="$PWD/.dotnet:$PATH" DOTNET_MULTILEVEL_LOOKUP=0
-          exe=$(find artifacts/bin/MSTest.Acceptance.IntegrationTests/Debug -maxdepth 2 -type f -name MSTest.Acceptance.IntegrationTests | head -n 1)
+          exe=$(find artifacts/bin/MSTest.Acceptance.IntegrationTests/Debug -maxdepth 2 -type f -name MSTest.Acceptance.IntegrationTests.dll | head -n 1)
           echo "acceptance host: $exe"
-          "$exe" --filter "FullyQualifiedName~OutputCaptureModeTests" 2>&1 | tee "$RUNNER_TEMP/results/output-capture-acceptance.txt"
+          dotnet "$exe" --filter "FullyQualifiedName~OutputCaptureModeTests" 2>&1 | tee "$RUNNER_TEMP/results/output-capture-acceptance.txt"
 
       - name: Summary
         if: always()
