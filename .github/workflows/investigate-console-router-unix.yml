@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: true
 
 env:
@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         os-name: [linux-x64, osx-arm64]
-        revision: [fix, base]
+        revision: [fix]
         include:
           - os-name: linux-x64
             os: ubuntu-latest
@@ -32,9 +32,6 @@ jobs:
           - revision: fix
             repository: MiYanni/testfx
             ref: b3f2fcd3030915c907edb04dfa61b36edcf902ae
-          - revision: base
-            repository: microsoft/testfx
-            ref: 5be3debbd4a6f2b04c45264369db9b7c3af81e42
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults:
@@ -69,14 +66,20 @@ jobs:
         run: |
           set -o pipefail
           cd testfx
-          ./.dotnet/dotnet build test/UnitTests/MSTestAdapter.PlatformServices.UnitTests -f net10.0 2>&1 | tail -n 20
-          ./.dotnet/dotnet run --project test/UnitTests/MSTestAdapter.PlatformServices.UnitTests -f net10.0 --no-build -- --treenode-filter "/*/*/ConsoleRouterTests/*" 2>&1 | tee "$RUNNER_TEMP/results/console-router-tests.txt"
+          export DOTNET_ROOT="$PWD/.dotnet" PATH="$PWD/.dotnet:$PATH" DOTNET_MULTILEVEL_LOOKUP=0
+          # The project also targets net462/net48, which cannot be restored on this OS; keep only net10.0 in this checkout.
+          project=test/UnitTests/MSTestAdapter.PlatformServices.UnitTests/MSTestAdapter.PlatformServices.UnitTests.csproj
+          sed -i.bak 's/net462;net48;//' "$project"
+          grep -n '<TargetFrameworks>' "$project"
+          dotnet build "$project" -f net10.0 2>&1 | tail -n 20
+          artifacts/bin/MSTestAdapter.PlatformServices.UnitTests/Debug/net10.0/MSTestAdapter.PlatformServices.UnitTests --treenode-filter "/*/*/ConsoleRouterTests/*" 2>&1 | tee "$RUNNER_TEMP/results/console-router-tests.txt"
 
       - name: OutputCaptureModeTests acceptance
         if: always() && steps.pack.outcome == 'success' && matrix.revision == 'fix'
         run: |
           set -o pipefail
           cd testfx
+          export DOTNET_ROOT="$PWD/.dotnet" PATH="$PWD/.dotnet:$PATH" DOTNET_MULTILEVEL_LOOKUP=0
           exe=$(find artifacts/bin/MSTest.Acceptance.IntegrationTests/Debug -maxdepth 2 -type f -name MSTest.Acceptance.IntegrationTests | head -n 1)
           echo "acceptance host: $exe"
           "$exe" --filter "FullyQualifiedName~OutputCaptureModeTests" 2>&1 | tee "$RUNNER_TEMP/results/output-capture-acceptance.txt"
