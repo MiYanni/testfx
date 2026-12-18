@@ -37,7 +37,8 @@ jobs:
             os: ubuntu-latest
             revision: base
             repository: microsoft/testfx
-            ref: 5be3debbd4a6f2b04c45264369db9b7c3af81e42    runs-on: ${{ matrix.os }}
+            ref: 5be3debbd4a6f2b04c45264369db9b7c3af81e42
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults:
       run:
